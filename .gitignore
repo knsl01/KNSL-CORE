@@ -1,0 +1,12 @@
+# Vercel
+.vercel
+
+# Dependencies (not used — site is fully static)
+node_modules
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.log
+.idea
+.vscode
