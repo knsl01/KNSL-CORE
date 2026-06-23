@@ -4,6 +4,12 @@
 # Dependencies (not used — site is fully static)
 node_modules
 
+# Python
+__pycache__/
+*.pyc
+.coverage
+.pytest_cache/
+
 # OS / editor noise
 .DS_Store
 Thumbs.db
