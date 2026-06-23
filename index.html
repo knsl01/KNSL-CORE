@@ -115,7 +115,9 @@ document.addEventListener('DOMContentLoaded', async function() {
             let offset = 0;
             for (const chunk of chunks) { finalBytes.set(chunk, offset); offset += chunk.length; }
           } else {
-            console.warn('DecompressionStream not available, asset ' + uuid + ' may not render');
+            console.warn('[bundler] DecompressionStream not available; asset ' + uuid + ' will be skipped (compressed data cannot be used raw)');
+            blobUrls[uuid] = URL.createObjectURL(new Blob([], { type: entry.mime }));
+            return;
           }
         }
 
@@ -179,7 +181,7 @@ document.addEventListener('DOMContentLoaded', async function() {
             'if (h.slice(0, 2) === "#/") {' +
               'var c = h.indexOf(":", 2);' +
               'var pid = c < 0 ? h.slice(2) : h.slice(2, c);' +
-              'try { pid = decodeURIComponent(pid); } catch(err) {}' +
+              'try { pid = decodeURIComponent(pid); } catch(err) { console.warn("[bundler] Malformed URI component in hash:", pid); }' +
               'if (window.__bundler_pages.indexOf(pid) >= 0) { parent.location.hash = h; return; }' +
             '}' +
             'var t = h.length > 1 ? document.getElementById(h.slice(1)) : null;' +
@@ -226,9 +228,12 @@ document.addEventListener('DOMContentLoaded', async function() {
         if ((s.type === 'text/babel' || s.type === 'text/jsx') && s.src) {
           try {
             const r = await fetch(s.src);
+            if (!r.ok) throw new Error('HTTP ' + r.status + ' for ' + s.src);
             s.textContent = await r.text();
             s.removeAttribute('src');
-          } catch (e) {}
+          } catch (e) {
+            console.error('[bundler] Failed to fetch inline script (' + s.src + '):', e.message || e);
+          }
         }
         // Non-executable script types (text/babel, application/json, …) are
         // data blocks per spec: the browser never fetches src and never fires
@@ -255,7 +260,10 @@ document.addEventListener('DOMContentLoaded', async function() {
     document.body.appendChild(frame);
 
     function decode(s) {
-      try { return decodeURIComponent(s); } catch (e) { return s; }
+      try { return decodeURIComponent(s); } catch (e) {
+        console.warn('[bundler] Malformed URI component in route:', s);
+        return s;
+      }
     }
     function route() {
       var h = (location.hash || '');
@@ -291,7 +299,9 @@ document.addEventListener('DOMContentLoaded', async function() {
         frame.onload = null;
         if (gen !== navGen) return;
         var cw = frame.contentWindow;
-        try { cw.document.title && (document.title = cw.document.title); } catch (e) {}
+        try { cw.document.title && (document.title = cw.document.title); } catch (e) {
+          console.warn('[bundler] Could not read iframe title (cross-origin?):', e.message || e);
+        }
         var splash = document.getElementById('__bundler_thumbnail') ||
                      document.getElementById('__bundler_placeholder');
         if (splash) splash.remove();
